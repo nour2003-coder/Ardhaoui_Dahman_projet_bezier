@@ -1,5 +1,8 @@
 #include "Point.h"
-
+/**
+ * @file Point.cpp
+ * @brief Implémentation de Point.
+ */
 Point::Point(double xCoord,double yCoord){
     x=xCoord;
     y=yCoord;
@@ -8,9 +11,7 @@ Point Point::midpoint(const Point& a, const Point& b)
 {
    return interpolate(a, b, 0.5);
 }
-/**
- * @brief Interpolates between two points.
- */
+
 Point Point::interpolate(const Point& a, const Point& b, double t)
 {
     return Point(

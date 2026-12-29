@@ -5,7 +5,7 @@
 #include <SDL3/SDL.h>
 
 /**
- * @brief Manages an SDL window and renderer.
+ * @brief Gère une fenêtre SDL et son moteur de rendu.
  */
 class Sdl
 {
@@ -16,37 +16,37 @@ private:
 
 public:
     /**
-     * @brief Creates an SDL window and renderer.
+     * @brief Crée une fenêtre SDL et son moteur de rendu.
      */
     Sdl(const char* title, int width, int height);
 
     /**
-     * @brief Releases SDL resources.
+     * @brief Libère les ressources SDL.
      */
     ~Sdl();
 
     /**
-     * @brief Processes window events.
+     * @brief Traite les événements de la fenêtre.
      */
     void processEvents();
 
     /**
-     * @brief Clears the window.
+     * @brief Efface la fenêtre.
      */
     void clear();
 
     /**
-     * @brief Displays the rendered frame.
+     * @brief Affiche l’image dessinée.
      */
     void present();
 
     /**
-     * @brief Checks whether the window is running.
+     * @brief Indique si la fenêtre est ouverte.
      */
     bool isRunning() const;
 
     /**
-     * @brief Returns the SDL renderer.
+     * @brief Renvoie le moteur de rendu SDL.
      */
     SDL_Renderer* getRenderer() const;
 };

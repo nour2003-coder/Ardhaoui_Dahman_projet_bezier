@@ -1,5 +1,26 @@
 
+/**
+ * @file GlyphFactory.cpp
+ * @brief Points de contrôle des lettres.
+ */
 #include "GlyphFactory.h"
+#include <stdexcept>
+
+Glyph GlyphFactory::create(char letter)
+{
+    static Glyph (*const builders[])() = {
+        createA, createB, createC, createD, createE, createF, createG,
+        createH, createI, createJ, createK, createL, createM, createN,
+        createO, createP, createQ, createR, createS, createT, createU,
+        createV, createW, createX, createY, createZ};
+
+    if (letter < 'A' || letter > 'Z')
+    {
+        throw std::invalid_argument("Only A to Z are supported");
+    }
+
+    return builders[letter - 'A']();
+}
 
 // A
 Glyph GlyphFactory::createA()
@@ -428,11 +449,8 @@ Glyph GlyphFactory::createP()
 // Q
 
 
-Glyph GlyphFactory::createQ()
+Contour GlyphFactory::qOuter()
 {
-    Glyph letter('Q', 100, 140);
-
-    // Outer contour: oval with an integrated tail.
     Contour outer;
 
     outer.addCurve(BezierCurve(
@@ -463,9 +481,11 @@ Glyph GlyphFactory::createQ()
         Point(10, 70), Point(10, 10), Point(50, 10)
     ));
 
-    letter.addContour(outer);
+    return outer;
+}
 
-    // Inner counter.
+Contour GlyphFactory::qInner()
+{
     Contour inner(true);
 
     inner.addCurve(BezierCurve(
@@ -484,11 +504,16 @@ Glyph GlyphFactory::createQ()
         Point(30, 70), Point(30, 31), Point(50, 31)
     ));
 
-    letter.addContour(inner);
-
-    return letter;
+    return inner;
 }
 
+Glyph GlyphFactory::createQ()
+{
+    Glyph letter('Q', 100, 140);
+    letter.addContour(qOuter());
+    letter.addContour(qInner());
+    return letter;
+}
 
 // R
 Glyph GlyphFactory::createR()
@@ -526,11 +551,8 @@ Glyph GlyphFactory::createR()
 
 // S
 
-Glyph GlyphFactory::createS()
+void GlyphFactory::sLower(Contour& outer)
 {
-    Glyph letter('S', 100, 140);
-    Contour outer;
-
     // Upper terminal.
     outer.addLine(Point(82, 24), Point(68, 40));
 
@@ -560,7 +582,10 @@ Glyph GlyphFactory::createS()
     outer.addCurve(BezierCurve(
         Point(88, 101), Point(86, 125), Point(57, 130)
     ));
+}
 
+void GlyphFactory::sUpper(Contour& outer)
+{
     // Lower terminal.
     outer.addCurve(BezierCurve(
         Point(57, 130), Point(31, 134), Point(12, 113)
@@ -598,9 +623,17 @@ Glyph GlyphFactory::createS()
     outer.addCurve(BezierCurve(
         Point(43, 10), Point(67, 8), Point(82, 24)
     ));
+}
+
+Glyph GlyphFactory::createS()
+{
+    Glyph letter('S', 100, 140);
+    Contour outer;
+
+    sLower(outer);
+    sUpper(outer);
 
     letter.addContour(outer);
-
     return letter;
 }
 

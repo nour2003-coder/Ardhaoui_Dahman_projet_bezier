@@ -6,19 +6,19 @@
 #include <SDL3/SDL.h>
 
 /**
- * @brief Draws glyph contours using SDL3.
+ * @brief Dessine les contours des glyphes avec SDL3.
  */
 class GlyphRenderer
 {
 public:
     /**
-     * @brief Draws a contour using sampled Bezier points.
-     * @param renderer SDL renderer.
-     * @param contour Contour to draw.
-     * @param subdivisions Number of subdivisions per curve.
-     * @param scale Scaling factor.
-     * @param offsetX Horizontal screen position.
-     * @param offsetY Vertical screen position.
+     * @brief Dessine un contour à partir des points échantillonnés.
+     * @param renderer Moteur de rendu SDL.
+     * @param contour Contour à dessiner.
+     * @param subdivisions Nombre de subdivisions par courbe.
+     * @param scale Facteur d’échelle.
+     * @param offsetX Position horizontale à l’écran.
+     * @param offsetY Position verticale à l’écran.
      */
     static void drawContour(
         SDL_Renderer* renderer,

@@ -1,13 +1,26 @@
 
+/**
+ * @file GlyphFactory.h
+ * @brief Définition des lettres majuscules de A à Z.
+ */
 #ifndef GLYPHFACTORY_H
 #define GLYPHFACTORY_H
 
 #include "Glyph.h"
 
 
+/** @brief Construit les glyphes dans une boîte de 100 x 140. */
 class GlyphFactory
 {
 public:
+    /**
+     * @brief Renvoie le glyphe d’une lettre majuscule.
+     * @throws std::invalid_argument si letter n’est pas entre A et Z.
+     */
+    static Glyph create(char letter);
+
+    /** @name Un constructeur par lettre */
+    ///@{
     static Glyph createO();
     static Glyph createA();
     static Glyph createB();
@@ -34,6 +47,13 @@ public:
     static Glyph createX();
     static Glyph createY();
     static Glyph createZ();
+    ///@}
+
+private:
+    static Contour qOuter();   /**< Contour extérieur du Q. */
+    static Contour qInner();   /**< Trou du Q. */
+    static void sLower(Contour& outer); /**< Première moitié du S. */
+    static void sUpper(Contour& outer); /**< Seconde moitié du S. */
 };
 
 #endif
