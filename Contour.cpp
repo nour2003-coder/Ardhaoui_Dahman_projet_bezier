@@ -50,3 +50,22 @@ bool Contour::isHole() const
 {
     return hole;
 }
+
+std::vector<Point> Contour::flatten(double tolerance) const
+{
+    std::vector<Point> points;
+
+    for (const BezierCurve& curve : segments)
+    {
+        const std::vector<Point> part = curve.flatten(tolerance);
+
+        if (!part.empty())
+        {
+            // The first point repeats the end of the previous curve.
+            const std::size_t skip = points.empty() ? 0 : 1;
+            points.insert(points.end(), part.begin() + skip, part.end());
+        }
+    }
+
+    return points;
+}

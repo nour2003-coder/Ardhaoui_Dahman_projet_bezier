@@ -34,3 +34,33 @@ std::vector<Point> BezierCurve::sample(int numberOfSegments) const
 
     return points;
 }
+
+std::vector<Point> BezierCurve::flatten(double tolerance) const
+{
+    if (tolerance <= 0.0)
+    {
+        return {};
+    }
+
+    std::vector<Point> points{p0};
+    subdivide(tolerance, 16, points);
+    return points;
+}
+
+void BezierCurve::subdivide(double tolerance, int depth,
+                            std::vector<Point>& points) const
+{
+    if (depth == 0 || (Point::distance(p0, p1) <= tolerance
+                       && Point::distance(p1, p2) <= tolerance))
+    {
+        points.push_back(p2);
+        return;
+    }
+
+    const Point a = Point::midpoint(p0, p1);
+    const Point b = Point::midpoint(p1, p2);
+    const Point middle = Point::midpoint(a, b);
+
+    BezierCurve(p0, a, middle).subdivide(tolerance, depth - 1, points);
+    BezierCurve(middle, b, p2).subdivide(tolerance, depth - 1, points);
+}
