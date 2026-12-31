@@ -1,0 +1,15 @@
+# Documentation du projet : lancer « doxygen » dans ce répertoire,
+# puis ouvrir doc/html/index.html.
+PROJECT_NAME           = "Courbes de Bézier et police de caractères"
+OUTPUT_DIRECTORY       = doc
+OUTPUT_LANGUAGE        = French
+INPUT                  = .
+FILE_PATTERNS          = *.h *.cpp
+RECURSIVE              = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+SOURCE_BROWSER         = YES
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO

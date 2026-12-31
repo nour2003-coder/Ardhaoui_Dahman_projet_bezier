@@ -1,0 +1,678 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{rotating}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning,calc,babel}
+\usepackage[french]{babel}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Courbes de Bézier et police de caractères},
+  pdfauthor={Nour Ardhaoui et Omar Dahman}}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+  frame=single, framerule=0.3pt, xleftmargin=4pt, xrightmargin=4pt,
+  breaklines=true, showstringspaces=false}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\large\bfseries RAPPORT DE PROJET\par}
+  \vspace{1cm}
+  {\Huge\bfseries Courbes de Bézier\\[2mm] et police de caractères\par}
+  \vspace{2.5cm}
+  \shorthandoff{:;!?}
+  \begin{tikzpicture}[scale=0.95, pt/.style={circle, draw, thick, inner sep=1.4pt, fill=white}]
+    % Construction d'un point B de la courbe
+    \coordinate (P) at (0,0); \coordinate (C) at (1.4,3.2); \coordinate (Q) at (3.7,0.9);
+    \draw[dashed] (P) -- (C) -- (Q);
+    \draw (P) -- (Q);
+    \coordinate (A) at ($(P)!0.3!(C)$); \coordinate (Z) at ($(C)!0.3!(Q)$);
+    \draw[gray] (A) -- (Z);
+    \coordinate (B) at ($(A)!0.3!(Z)$);
+    \foreach \n in {P,C,Q,A,Z,B} \node[pt] at (\n) {};
+    \node[below] at (P) {$P_1$}; \node[left=2pt] at (C) {$C_{12}$}; \node[below=2pt] at (Q) {$P_2$};
+    \node[left=2pt] at (A) {$A_1$}; \node[above right] at (Z) {$A_2$}; \node[below right] at (B) {$B$};
+    % Enveloppe des segments [A1, A2]
+    \begin{scope}[xshift=5.2cm]
+      \coordinate (P) at (0,0); \coordinate (C) at (1.4,3.2); \coordinate (Q) at (3.7,0.9);
+      \draw[dashed] (P) -- (C) -- (Q);
+      \draw (P) -- (Q);
+      \foreach \t in {0.1,0.2,...,0.95} {
+        \draw[gray!70] ($(P)!\t!(C)$) -- ($(C)!\t!(Q)$);
+        \fill[gray!80!black] ($($(P)!\t!(C)$)!\t!($(C)!\t!(Q)$)$) circle (1.6pt);
+      }
+      \foreach \n in {P,C,Q} \node[pt] at (\n) {};
+    \end{scope}
+    % Courbe obtenue (forme cubique équivalente)
+    \begin{scope}[xshift=10.4cm]
+      \coordinate (P) at (0,0); \coordinate (C) at (1.4,3.2); \coordinate (Q) at (3.7,0.9);
+      \draw[dashed] (P) -- (C) -- (Q);
+      \draw (P) -- (Q);
+      \draw[blue, very thick] (P) .. controls ($(P)!0.6667!(C)$) and ($(Q)!0.6667!(C)$) .. (Q);
+      \foreach \n in {P,C,Q} \node[pt] at (\n) {};
+    \end{scope}
+  \end{tikzpicture}
+  \shorthandon{:;!?}
+  \vfill
+  {\large\textbf{Réalisé par :} Nour Ardhaoui et Omar Dahman\\[2mm]
+  \textbf{Professeur :} Vincent Torri\\[2mm]
+  Année universitaire : 2026--2027\par}
+  \vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Introduction et objectifs}
+
+L’objectif de ce projet est de construire une représentation vectorielle des vingt-six lettres majuscules
+de l’alphabet latin, puis de les afficher dans trois polices différentes, une par fenêtre, en utilisant le
+langage C++. Les formes des lettres sont décrites par des points, des segments et des courbes de Bézier
+quadratiques.
+
+\subsection{Fonctionnalités visées}
+\begin{itemize}
+  \item Représenter un point dans un repère bidimensionnel.
+  \item Évaluer et échantillonner une courbe de Bézier quadratique.
+  \item Assembler plusieurs courbes et segments pour former un contour fermé.
+  \item Représenter un caractère par un ensemble de contours, y compris des contours intérieurs.
+  \item Construire chaque lettre majuscule de A à Z.
+  \item Dessiner les lettres dans trois styles : contour, remplissage et contour extérieur rouge.
+  \item Afficher chaque police dans sa propre fenêtre.
+\end{itemize}
+
+\section{Choix de conception et architecture}
+
+On a organisé le programme autour de classes ayant chacune une responsabilité précise. Le principe retenu
+est de séparer la description mathématique des formes de leur affichage.
+
+\begin{center}
+\begin{tabular}{L{5cm}L{10cm}}
+  \toprule
+  \textbf{Classe / module} & \textbf{Responsabilité} \\
+  \midrule
+  \code{Point} & Stocker les coordonnées $(x, y)$ et fournir les opérations géométriques de base. \\
+  \code{BezierCurve} & Décrire une courbe quadratique à trois points et calculer ses points. \\
+  \code{Contour} & Regrouper des courbes et des segments pour former un contour. \\
+  \code{Glyph} & Associer un caractère, une boîte de dimensions et une collection de contours. \\
+  \code{GlyphFactory} & Construire les glyphes correspondant aux lettres majuscules A à Z. \\
+  \code{Bitmap} & Stocker une image sous forme de grille de pixels blancs, noirs ou rouges. \\
+  \code{Rasterizer} & Convertir un glyphe en pixels : tracer, remplir et entourer de rouge. \\
+  \code{Font} & Classe abstraite : produire l’image d’une lettre ou de l’alphabet. \\
+  \code{OutlineFont}, \code{FilledFont}, \code{BorderedFont} & Définir les trois styles : contour, remplissage,
+    contour rouge. \\
+  \code{Sdl} & Ouvrir et libérer une fenêtre SDL3 et son moteur de rendu. \\
+  \code{FontWindow} & Afficher un bitmap dans une fenêtre. \\
+  \code{Application} & Gérer les trois fenêtres et leurs événements. \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Organisation des dépendances}
+
+Un \code{BezierCurve} utilise trois objets \code{Point}. Un \code{Contour} contient une collection de
+\code{BezierCurve}. Un \code{Glyph} contient une collection de \code{Contour}. \code{GlyphFactory} crée les
+objets \code{Glyph}. \code{Font} contient un \code{Rasterizer}, qui dessine un \code{Glyph} dans un
+\code{Bitmap}. \code{OutlineFont} et \code{FilledFont} héritent de \code{Font}, et \code{BorderedFont} hérite
+de \code{FilledFont}. \code{Application} contient les \code{FontWindow}, qui contiennent chacune un objet
+\code{Sdl}. La figure~\ref{fig:uml} donne le diagramme complet.
+
+\newsavebox{\boiteuml}
+\shorthandoff{:;!?}
+\begin{lrbox}{\boiteuml}
+\newcommand{\st}[1]{\underline{#1}}%
+\begin{tikzpicture}[
+  class/.style={rectangle split, rectangle split parts=3, draw=blue!40!black,
+    rectangle split part fill={blue!15,white,white}, text width=5.1cm,
+    font=\scriptsize\ttfamily, align=left, inner sep=2.5pt, anchor=north},
+  every edge/.style={draw}, >={Straight Barb[length=2mm]},
+  has/.style={{Diamond[length=3.2mm,width=1.8mm]}->, thick},
+  isa/.style={-{Triangle[open,length=3mm,width=3mm]}, thick},
+  uses/.style={dashed, ->, thick},
+  lab/.style={font=\scriptsize, inner sep=2pt}]
+\newcommand{\cl}[6]{\node[class] (#1) at (#2,#3) {\textbf{#4}\nodepart{two}#5\nodepart{three}#6};}
+% Ligne 0
+\cl{renderer}{13.4}{2.6}{GlyphRenderer}{}{+ \st{drawContour(renderer, contour,}\\\hspace*{1em}\st{subdivisions, scale, x, y)}}
+% Ligne 1 : géométrie
+\cl{point}{0}{0}{Point}{+ x : double\\+ y : double}{+ Point(x, y)\\+ \st{midpoint(a, b) : Point}\\+ \st{interpolate(a, b, t) : Point}\\+ \st{distance(a, b) : double}}
+\cl{curve}{6.7}{0}{BezierCurve}{- p0 : Point\\- p1 : Point\\- p2 : Point}{+ BezierCurve(start, control, end)\\+ evaluate(t) : Point\\+ sample(n) : vector<Point>\\+ flatten(tol) : vector<Point>\\- subdivide(tol, depth, points)}
+\cl{contour}{13.4}{0}{Contour}{- segments : vector<BezierCurve>\\- hole : bool}{+ Contour(isHole)\\+ addCurve(curve)\\+ addLine(start, end)\\+ sample(n) : vector<Point>\\+ flatten(tol) : vector<Point>\\+ isHole() : bool}
+\cl{glyph}{20.1}{0}{Glyph}{- character : char\\- width : double\\- height : double\\- contours : vector<Contour>}{+ Glyph(character, width, height)\\+ addContour(contour)\\+ getCharacter() : char\\+ getWidth() : double\\+ getHeight() : double\\+ getContours() : vector<Contour>}
+\cl{factory}{26.8}{0}{GlyphFactory}{}{+ \st{create(letter) : Glyph}\\+ \st{createA() ... createZ() : Glyph}\\- \st{qOuter() : Contour}\\- \st{qInner() : Contour}\\- \st{sLower(outer)}\\- \st{sUpper(outer)}}
+% Ligne 2 : rendu
+\cl{pixel}{6.7}{-4.7}{<{}<enum class>{}> Pixel}{White\\Black\\Red}{}
+\cl{bitmap}{13.4}{-4.7}{Bitmap}{- width\_ : int\\- height\_ : int\\- pixels\_ : vector<Pixel>}{+ Bitmap(width, height)\\+ getWidth() : int\\+ getHeight() : int\\+ contains(x, y) : bool\\+ getPixel(x, y) : Pixel\\+ setPixel(x, y, color)\\+ paste(other, x, y)\\- index(x, y) : size\_t}
+\cl{raster}{20.1}{-4.7}{Rasterizer}{- scale\_ : double\\- margin\_ : int}{+ Rasterizer(scale, margin)\\+ createBitmap(glyph) : Bitmap\\+ drawOutline(glyph, bitmap)\\+ fill(glyph, bitmap)\\+ \st{addBorder(bitmap, thickness)}\\- toPixels(contour) : vector<Point>\\- \st{drawLine(start, end, bitmap)}\\- \st{addCrossings(points, y, cross.)}\\- \st{isNearBlack(bitmap, x, y, r)}}
+\cl{font}{26.8}{-4.7}{\textit{Font}}{- rasterizer\_ : Rasterizer}{+ Font(scale, margin)\\+ \textit{\string~Font()}\\+ render(letter) : Bitmap\\+ renderAlphabet(columns) : Bitmap\\\# getRasterizer() : Rasterizer\\\# \textit{draw(glyph, bitmap) = 0}}
+% Ligne 3
+\cl{sdl}{6.7}{-10}{Sdl}{- window : SDL\_Window*\\- renderer : SDL\_Renderer*\\- running : bool}{+ Sdl(title, width, height)\\+ \string~Sdl()\\+ processEvents()\\+ clear()\\+ present()\\+ isRunning() : bool\\+ getRenderer() : SDL\_Renderer*}
+\cl{window}{13.4}{-10}{FontWindow}{- sdl\_ : Sdl\\- texture\_ : SDL\_Texture*\\- open\_ : bool}{+ FontWindow(title, bitmap, shift)\\+ \string~FontWindow()\\+ isOpen() : bool\\+ getId() : SDL\_WindowID\\+ draw()\\+ close()\\- getWindow() : SDL\_Window*\\- createTexture(bitmap)}
+\cl{outline}{20.1}{-10}{OutlineFont}{}{+ OutlineFont(scale, margin)\\\# draw(glyph, bitmap)}
+\cl{filled}{26.8}{-10}{FilledFont}{}{+ FilledFont(scale, margin)\\\# draw(glyph, bitmap)}
+% Ligne 4
+\cl{app}{13.4}{-15}{Application}{- windows\_ :\newline\hspace*{1em}vector<shared\_ptr<FontWindow>{}>}{+ addFont(title, font)\\+ run()\\- handleEvent(event)\\- closeAll()\\- hasOpenWindow() : bool}
+\cl{bordered}{26.8}{-12.6}{BorderedFont}{- \st{borderThickness\_ : int = 2}}{+ BorderedFont(scale, margin)\\\# draw(glyph, bitmap)}
+% Relations
+\newcommand{\lien}[5]{\draw[#1] (#2 |- 0,#4) -- node[lab,above]{#5} (#3 |- 0,#4);}
+\lien{has}{curve.west}{point.east}{-1.2}{3}
+\lien{has}{contour.west}{curve.east}{-1.2}{*}
+\lien{has}{glyph.west}{contour.east}{-1.2}{*}
+\lien{uses}{factory.west}{glyph.east}{-1.2}{crée}
+\lien{has}{bitmap.west}{pixel.east}{-5.5}{*}
+\lien{uses}{raster.west}{bitmap.east}{-5.5}{dessine}
+\lien{has}{font.west}{raster.east}{-5.5}{1}
+\lien{has}{window.west}{sdl.east}{-10.8}{1}
+\draw[uses] (renderer) -- (contour);
+\draw[uses] (raster) -- (glyph);
+\draw[uses] (font) -- (factory);
+\draw[uses] (window) -- (bitmap);
+\draw[has] (app) -- node[lab,right]{*} (window);
+\draw[isa] (filled) -- (font);
+\draw[isa] (bordered) -- (filled);
+\draw[thick] (outline.north) -- ++(0,0.6) coordinate (o) -- (o -| font.south);
+\draw[uses] (app.east) -- ++(16.6,0) |- (font.east);
+\end{tikzpicture}%
+\end{lrbox}
+\shorthandon{:;!?}
+\begin{sidewaysfigure}
+  \centering
+  \resizebox{\textheight}{!}{\usebox{\boiteuml}}
+  \caption{Diagramme UML des classes du projet.}
+  \label{fig:uml}
+\end{sidewaysfigure}
+
+\subsection{Principes retenus}
+\begin{itemize}
+  \item Encapsulation : les données internes des classes sont privées lorsque leur accès direct n’est pas
+    nécessaire.
+  \item Réutilisation : les opérations géométriques sont centralisées dans \code{Point} et
+    \code{BezierCurve}.
+  \item Modularité : la fabrique de glyphes est séparée du rendu SDL3.
+\end{itemize}
+
+\section{Modélisation géométrique}
+
+\subsection{Classe Point}
+
+La classe \code{Point} représente une position dans le plan par deux coordonnées réelles $x$ et $y$. Dans le
+repère choisi pour les glyphes, l’axe horizontal est orienté vers la droite et l’axe vertical vers le bas,
+ce qui correspond à la convention habituelle des coordonnées écran.
+
+Les opérations principales sont :
+\begin{itemize}
+  \item \code{midpoint(a, b)} : calcule le milieu de deux points ;
+  \item \code{interpolate(a, b, t)} : calcule le point $(1 - t)a + tb$ ;
+  \item \code{distance(a, b)} : calcule la distance euclidienne à l’aide de \code{std::hypot}.
+\end{itemize}
+
+La distance entre deux points est définie par :
+\[ d(A, B) = \sqrt{(x_B - x_A)^2 + (y_B - y_A)^2}. \]
+
+\subsection{Courbe de Bézier quadratique}
+
+Une courbe de Bézier quadratique est définie par trois points : le point de départ $P_0$, le point de
+contrôle $P_1$ et le point d’arrivée $P_2$. Le paramètre $t$ varie de 0 à 1.
+\[ B(t) = (1 - t)^2 P_0 + 2(1 - t)t P_1 + t^2 P_2, \qquad 0 \leq t \leq 1. \]
+
+L’évaluation est réalisée avec l’algorithme de de Casteljau. Il consiste à interpoler d’abord entre $P_0$ et
+$P_1$, puis entre $P_1$ et $P_2$, et enfin entre les deux points obtenus. Cette méthode repose uniquement sur
+des interpolations linéaires et se généralise facilement.
+\begin{lstlisting}[language=C++]
+Point a = Point::interpolate(p0, p1, t);
+Point b = Point::interpolate(p1, p2, t);
+return Point::interpolate(a, b, t);
+\end{lstlisting}
+
+La méthode \code{sample(n)} produit $n + 1$ points en évaluant la courbe pour des valeurs uniformément
+espacées de $t$ entre 0 et 1. Lorsque $n$ est inférieur à 1, elle renvoie un vecteur vide afin d’éviter une
+division invalide.
+
+\subsection{Approximation adaptative : flatten}
+
+La méthode \code{flatten(tolerance)} convertit la courbe en une suite de points utilisable pour le dessin ou
+les tests. Elle applique une subdivision récursive de de Casteljau. À chaque étape, les points intermédiaires
+sont calculés par des milieux successifs, puis la courbe est séparée en deux sous-courbes.
+
+La subdivision s’arrête lorsque les distances entre points de contrôle consécutifs sont inférieures ou égales
+à la tolérance, ou lorsque la profondeur maximale de récursion (16 dans l’implémentation) est atteinte. Le
+point de départ est ajouté une seule fois, puis les extrémités des sous-courbes sont ajoutées dans l’ordre.
+
+Une tolérance non positive est considérée comme invalide : la méthode renvoie alors un vecteur vide. Une
+tolérance plus petite entraîne généralement une approximation plus détaillée, au prix d’un nombre supérieur
+de points.
+
+\subsection{Classe Contour}
+
+Un contour est une séquence de courbes quadratiques. La méthode \code{addCurve} ajoute directement une courbe.
+La méthode \code{addLine} représente un segment droit au moyen d’une courbe quadratique dont le point de
+contrôle est le milieu des deux extrémités. Les trois points sont alors alignés, ce qui donne un segment
+rectiligne.
+
+\code{Contour} propose deux méthodes d’approximation : \code{sample(n)}, à pas uniforme, et
+\code{flatten(tolerance)}, à subdivision adaptative. Lors de l’assemblage des résultats, le premier point
+d’une nouvelle courbe est ignoré si le contour contient déjà des points. Cela évite de dupliquer le sommet
+commun entre deux courbes consécutives.
+
+Le booléen \code{hole} indique si le contour correspond à un contour intérieur (un trou) ou au contour
+extérieur. Cette information est conservée par \code{isHole()}. Le remplissage des lettres, qui laisse les
+trous blancs, est réalisé par la classe \code{Rasterizer} (section~\ref{sec:remplissage}).
+
+\section{Construction des glyphes A à Z}
+
+\subsection{Classe Glyph}
+
+Un objet \code{Glyph} représente une lettre. Il mémorise le caractère associé, sa largeur, sa hauteur et la
+liste de ses contours. Les dimensions communes choisies pour les lettres sont de 100 unités en largeur et
+140 unités en hauteur. Les méthodes d’accès permettent au moteur de rendu de récupérer les contours sans
+modifier leur stockage interne.
+
+\subsection{Classe GlyphFactory}
+
+\code{GlyphFactory} centralise la construction des lettres. Chaque lettre possède une méthode de construction
+dédiée (\code{createA()}, \code{createB()}, \dots, \code{createZ()}). Ces méthodes créent un \code{Glyph},
+définissent ses contours à partir de points et de courbes, puis ajoutent ces contours au glyphe.
+
+La méthode \code{create(char)} constitue le point d’entrée générique. Elle vérifie que le caractère fourni
+appartient à l’intervalle \code{'A'}--\code{'Z'}. Elle utilise ensuite un tableau de pointeurs vers les
+fonctions de construction, indexé par la différence entre le caractère demandé et \code{'A'}. Si le caractère
+est hors de cet intervalle, une exception \code{std::invalid\_argument} est levée.
+
+Certaines lettres possèdent plusieurs contours : le contour extérieur et un ou plusieurs contours intérieurs.
+C’est notamment le cas des lettres comportant des espaces fermés, comme A, B, D, O, P, Q et R. Les contours
+intérieurs sont construits avec le marqueur \code{hole} activé.
+
+Pour garder le code lisible, certaines constructions plus complexes sont décomposées en fonctions
+auxiliaires. Le Q utilise \code{qOuter()} et \code{qInner()} ; le S est assemblé à partir de \code{sLower()}
+et \code{sUpper()}. Cette décomposition évite de concentrer toute la description d’une forme complexe dans
+une seule fonction.
+
+\subsection{Repère commun et cohérence visuelle}
+
+L’utilisation d’une boîte de $100 \times 140$ unités simplifie le placement des lettres dans une grille. Le
+rendu applique ensuite un facteur d’échelle et une translation. Les coordonnées décrivent donc la forme dans
+un repère local, indépendamment de sa position finale dans la fenêtre.
+
+\section{Rendu bitmap et affichage avec SDL3}
+
+Le module de rendu transforme les contours des glyphes en pixels, puis affiche le résultat. Les pixels sont
+calculés entièrement par notre code : SDL3 sert uniquement à ouvrir les fenêtres, à y copier les images et à
+recevoir les événements. Le module se lit en trois étapes : \code{Bitmap} et \code{Rasterizer} fabriquent
+l’image d’une lettre, la hiérarchie \code{Font} définit les trois styles, puis \code{Sdl}, \code{FontWindow}
+et \code{Application} affichent les images.
+
+\subsection{Classe Bitmap et type Pixel}
+
+Un \code{Bitmap} est un rectangle de pixels, dont l’origine est en haut à gauche comme dans le repère des
+glyphes. Un pixel est une valeur du type énuméré \code{Pixel} : \code{White} pour le fond, \code{Black} pour
+le caractère ou \code{Red} pour le contour extérieur. Un \code{enum class} interdit toute autre valeur,
+contrairement à un entier.
+
+La classe mémorise la largeur, la hauteur et les pixels, rangés ligne par ligne dans un seul
+\code{std::vector}. La méthode privée \code{index(x, y)} calcule la position d’un pixel dans ce tableau :
+\[ \text{indice} = y \times \text{largeur} + x. \]
+
+Les opérations principales sont :
+\begin{itemize}
+  \item \code{Bitmap(width, height)} : crée une image entièrement blanche ; une dimension nulle ou négative
+    lève une exception \code{std::invalid\_argument} ;
+  \item \code{contains(x, y)} : indique si un pixel est dans l’image ;
+  \item \code{getPixel(x, y)} et \code{setPixel(x, y, color)} : lisent et modifient un pixel ;
+  \item \code{paste(other, x, y)} : copie un autre bitmap à la position donnée, ce qui sert à assembler
+    l’alphabet.
+\end{itemize}
+
+Lire ou écrire hors du rectangle lève une exception \code{std::out\_of\_range}, ce qui signale immédiatement
+une erreur de calcul au lieu de corrompre la mémoire. Comme tous les accès passent par \code{index}, ce
+contrôle n’est écrit qu’une fois. L’opérateur \code{<{}<} affiche le bitmap sous forme de texte (\code{.} pour
+blanc, \code{\#} pour noir, \code{o} pour rouge), ce qui permet de tester le rendu sans ouvrir de fenêtre.
+
+\subsection{Classe Rasterizer}
+
+La classe \code{Rasterizer} fait le lien entre la géométrie et les pixels. Elle mémorise deux valeurs :
+l’échelle, c’est-à-dire le nombre de pixels par unité de glyphe, et la marge autour de la lettre. Son
+constructeur refuse une échelle négative ou nulle et une marge négative.
+
+La méthode \code{createBitmap} crée une image blanche à la taille du glyphe, marges comprises. À l’échelle 1
+et avec une marge de 4 pixels, une lettre de $100 \times 140$ unités donne une image de $109 \times 149$
+pixels : le pixel supplémentaire permet de dessiner un point situé exactement sur le bord droit ou bas.
+
+\subsubsection{Passage des courbes aux pixels}
+
+La méthode privée \code{toPixels} place un point $(x, y)$ du glyphe au pixel de coordonnées :
+\[ (x \times \text{échelle} + \text{marge},\quad y \times \text{échelle} + \text{marge}). \]
+Elle récupère les points d’un contour avec \code{flatten}, en choisissant une tolérance d’un demi-pixel : la
+précision de la courbe suit donc l’échelle d’affichage.
+
+\subsubsection{Tracé des contours}
+
+La méthode \code{drawOutline} parcourt les contours du glyphe et relie leurs points successifs. Le dernier
+point est relié au premier, ce qui garantit un contour fermé.
+
+Chaque segment est tracé par \code{drawLine} avec l’algorithme de Bresenham. Les extrémités sont d’abord
+arrondies au pixel le plus proche. L’algorithme choisit ensuite à chaque étape le pixel voisin le plus proche
+du segment : une variable entière mémorise l’erreur accumulée et décide s’il faut avancer en $x$, en $y$ ou
+dans les deux directions. Le tracé se fait donc sans calcul en nombres réels et ne laisse aucun trou.
+
+\subsubsection{Remplissage}\label{sec:remplissage}
+
+La méthode \code{fill} procède ligne de pixels par ligne de pixels. Pour chaque ligne, \code{addCrossings}
+calcule les abscisses où elle coupe les contours du glyphe. Pour un segment d’extrémités $A$ et $B$ coupé par
+la ligne d’ordonnée $y$, cette abscisse vaut :
+\[ x = x_A + (y - y_A)\,\frac{x_B - x_A}{y_B - y_A}. \]
+
+Les abscisses sont triées, puis on noircit les pixels entre la première et la deuxième, entre la troisième et
+la quatrième, et ainsi de suite. C’est la règle pair-impair : un point est à l’intérieur si l’on traverse un
+nombre impair de contours pour l’atteindre depuis l’extérieur.
+
+Tous les contours d’un glyphe sont traités ensemble. Les trous du A ou du B restent donc blancs sans
+traitement particulier, quel que soit le sens de parcours des contours. Le cas des sommets et des segments
+horizontaux est expliqué dans la section~\ref{sec:sommets}.
+
+\subsubsection{Contour rouge}
+
+La méthode \code{addBorder} parcourt l’image : chaque pixel blanc situé à une distance inférieure ou égale à
+l’épaisseur demandée d’un pixel noir devient rouge. La recherche du pixel noir est confiée à
+\code{isNearBlack}, qui examine seulement les voisins. L’épaisseur imposée est de deux pixels et la distance
+est euclidienne ($dx^2 + dy^2 \leq 4$), ce qui arrondit légèrement les angles.
+
+Le caractère lui-même n’est pas modifié, puisque seuls les pixels blancs changent. Les pixels rouges déjà
+posés n’élargissent pas le contour, car la distance est toujours mesurée jusqu’à un pixel noir. Le contour
+borde aussi les trous des lettres, car ils appartiennent au fond : le caractère reste ainsi lisible sur une
+image de couleur quelconque, comme dans un sous-titre.
+
+\subsection{Classe abstraite Font et ses trois styles}
+
+La classe \code{Font} regroupe ce qui est commun aux trois polices. Elle contient un \code{Rasterizer}, que
+ses classes filles utilisent par la méthode protégée \code{getRasterizer()}. La méthode \code{render(letter)}
+demande le glyphe à \code{GlyphFactory}, crée le bitmap, puis appelle la méthode virtuelle pure \code{draw},
+que chaque police définit :
+\begin{lstlisting}[language=C++]
+const Glyph glyph = GlyphFactory::create(letter);
+Bitmap bitmap = rasterizer_.createBitmap(glyph);
+
+draw(glyph, bitmap);
+return bitmap;
+\end{lstlisting}
+
+Les trois polices demandées par le sujet sont :
+\begin{itemize}
+  \item \code{OutlineFont} : trace uniquement les contours, avec \code{drawOutline} ;
+  \item \code{FilledFont} : remplit l’intérieur avec \code{fill}, puis trace les contours pour que les bords
+    soient complets ;
+  \item \code{BorderedFont} : hérite de \code{FilledFont}, dont elle réutilise le dessin, puis ajoute le
+    contour rouge avec \code{addBorder}.
+\end{itemize}
+
+L’héritage se justifie ici par la présence de plusieurs classes filles utilisées à travers leur classe de
+base. Ajouter un style revient à écrire une classe, sans modifier le reste du programme. Le destructeur de
+\code{Font} est virtuel, car la classe est destinée à être dérivée.
+
+La méthode \code{renderAlphabet(columns)} réunit les vingt-six lettres dans un seul bitmap. Le programme
+utilise sept colonnes, donc quatre lignes. Toutes les lettres ayant la même boîte, l’image du A donne la
+taille d’une case, et chaque lettre est placée avec \code{paste}. La figure~\ref{fig:polices} montre cinq
+lettres dans les trois polices.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{polices.pdf}
+  \caption{Les trois polices : contour, remplissage et contour rouge.}
+  \label{fig:polices}
+\end{figure}
+
+\subsection{Classe Sdl}
+
+La classe \code{Sdl}, demandée par le sujet, facilite l’usage de la bibliothèque. Son constructeur initialise
+SDL3, ouvre une fenêtre, puis crée son moteur de rendu. Son destructeur libère ces ressources dans l’ordre
+inverse : les objets SDL sont ainsi toujours libérés, même si une exception est levée ailleurs.
+
+Si une étape échoue, le constructeur affiche le message de SDL, libère ce qui a déjà été créé et met
+l’attribut \code{running} à faux. La méthode \code{isRunning()} permet donc de savoir si la fenêtre est
+utilisable. La méthode \code{clear()} efface la fenêtre en blanc, \code{present()} affiche l’image dessinée et
+\code{getRenderer()} donne accès au moteur de rendu.
+
+\subsection{Classe FontWindow}
+
+Une \code{FontWindow} est une fenêtre qui affiche un bitmap. Elle contient un objet \code{Sdl} et une texture,
+c’est-à-dire une copie de l’image destinée à la carte graphique. La fenêtre a exactement la taille de l’image,
+afin qu’un pixel du bitmap corresponde à un pixel de la fenêtre.
+
+La méthode privée \code{createTexture} convertit chaque \code{Pixel} en quatre octets : rouge, vert, bleu et
+opacité. La texture est créée une seule fois, dans le constructeur, car l’image ne change pas. La méthode
+\code{draw()} se contente ensuite d’effacer la fenêtre, d’y copier la texture et de l’afficher.
+
+Si SDL3 ne peut pas ouvrir la fenêtre ou créer la texture, une exception \code{std::runtime\_error} est levée.
+La copie d’une \code{FontWindow} est interdite, car deux objets libéreraient la même texture. Enfin, chaque
+fenêtre est décalée de 40 pixels par rapport à la précédente, sinon elles se cacheraient l’une l’autre.
+
+\subsection{Classe Application}
+
+La classe \code{Application} possède les trois fenêtres et exécute la boucle d’événements. Les fenêtres n’étant
+pas copiables, elles sont conservées dans un vecteur de \code{std::shared\_ptr}, qui les détruit
+automatiquement à la fin du programme.
+
+La méthode \code{addFont(title, font)} dessine l’alphabet d’une police et ouvre sa fenêtre. Elle reçoit une
+référence vers \code{Font} et fonctionne donc avec n’importe quel style. La méthode \code{run()} répète ensuite
+trois actions tant qu’une fenêtre est ouverte : dessiner les fenêtres ouvertes, attendre un événement, puis
+traiter tous ceux qui sont arrivés.
+
+La méthode \code{handleEvent} associe une action à chaque événement : une croix ferme sa fenêtre, la touche
+Échap les ferme toutes. Entre deux événements, le programme attend au plus 50~millisecondes au lieu de
+redessiner sans arrêt, ce qui évite d’occuper le processeur.
+
+La fonction \code{main} crée l’application, lui ajoute les trois polices et lance la boucle. Elle intercepte
+les exceptions, affiche un message d’erreur et renvoie alors la valeur~1.
+
+\section{Tests et validation}
+
+Le fichier \code{tests/test\_geometry.cpp} du dépôt contient les tests géométriques, indépendants de SDL3. Il
+vérifie plusieurs propriétés essentielles des classes \code{Point}, \code{BezierCurve}, \code{Contour} et
+\code{GlyphFactory}. Le fichier produit également une image PGM de prévisualisation de l’alphabet.
+
+\begin{center}
+\begin{tabular}{L{4.2cm}L{10.8cm}}
+  \toprule
+  \textbf{Zone testée} & \textbf{Vérifications prévues dans le code de test} \\
+  \midrule
+  Évaluation de \code{BezierCurve} & $B(0)$ correspond au départ, $B(1)$ à l’arrivée et $B(0{,}5)$ au point
+    attendu pour une courbe de référence. \\
+  Échantillonnage & \code{sample(10)} renvoie 11 points ; \code{sample(0)} renvoie un vecteur vide. \\
+  Flatten & Une tolérance nulle renvoie un vecteur vide ; l’approximation conserve les extrémités et contrôle
+    la longueur des pas. \\
+  Alphabet & Chaque lettre A à Z possède le bon caractère et au moins un contour. \\
+  Fermeture des contours & Le premier et le dernier points de l’approximation d’un contour doivent
+    coïncider. \\
+  Boîte du glyphe & Les points des contours doivent rester dans les dimensions du glyphe. \\
+  Validation d’entrée & La demande de la lettre minuscule \code{'a'} doit déclencher
+    \code{std::invalid\_argument}. \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Le rendu possède son propre fichier de tests, \code{tests/test\_rendering.cpp}, lui aussi indépendant de
+SDL3. Il contrôle d’abord des cas dont le résultat est connu au pixel près : un carré tracé puis rempli, et
+un pixel noir isolé entouré de son contour rouge. Il vérifie aussi qu’un accès hors du bitmap et une image
+de largeur nulle sont refusés.
+
+Chaque lettre est ensuite dessinée dans les trois polices, aux échelles 0,7, 1 et 2,5. Le test compte les
+zones blanches séparées par le caractère : le B rempli doit en avoir trois (le fond et deux trous), le A deux
+et le C une seule. Une erreur de remplissage ou un contour ouvert modifie ce nombre. Le test vérifie aussi que
+le contour rouge ne change aucun pixel noir. Aucun échec n’a été relevé.
+
+Les fenêtres ont été testées sous Windows en exécutant le programme : ouverture des trois fenêtres, fermeture
+une par une, puis fermeture de l’ensemble avec la touche Échap. Dans les deux cas, le programme se termine
+avec le code 0.
+
+\section{Difficultés techniques et solutions}
+
+\subsection{Approximation des courbes}
+
+Un tracé graphique ne dessine pas directement une courbe mathématique continue : il faut la convertir en
+segments. Un échantillonnage uniforme simple est facile à mettre en œuvre, mais il donne le même nombre de
+points à toutes les courbes : trop pour les plus courtes, pas assez pour les plus longues.
+
+La solution ajoutée est une subdivision récursive par de Casteljau, pilotée par une tolérance. Elle permet
+d’adapter le nombre de points à la longueur de la courbe et à la précision voulue. Une profondeur maximale de
+16 protège également contre une récursion excessive.
+
+\subsection{Raccordement des segments}
+
+Lorsqu’un contour est composé de plusieurs courbes, deux courbes successives partagent normalement une
+extrémité. Concaténer tous les points sans précaution dupliquerait ces sommets, ce qui peut créer des segments
+de longueur nulle ou des artefacts dans les tests et le rendu.
+
+La méthode \code{Contour::sample} et la méthode \code{Contour::flatten} ignorent donc le premier point de
+chaque partie après la première. Le raccordement reste continu tout en évitant les doublons.
+
+\subsection{Représentation uniforme des lignes et des courbes}
+
+Une autre difficulté est de gérer les parties rectilignes et les parties arrondies sans multiplier les types
+de segments. La méthode \code{addLine} représente une ligne par une courbe quadratique dont le point de
+contrôle est le milieu des extrémités. Cela permet de conserver une seule collection de \code{BezierCurve}
+dans \code{Contour} et de réutiliser les mêmes méthodes d’échantillonnage et de rendu.
+
+\subsection{Gestion des contours intérieurs}
+
+Certaines lettres comportent des zones intérieures fermées. Il fallait distinguer leur contour extérieur de
+leurs contours intérieurs. Le booléen \code{hole} de \code{Contour} répond à ce besoin au niveau de la
+description géométrique. Pour le rendu, le remplissage applique la règle pair-impair à l’ensemble des contours
+(section~\ref{sec:remplissage}) : les trous restent blancs sans que ce booléen soit consulté.
+
+\subsection{Configuration et édition de liens SDL3 sous Windows}
+
+La mise en place de SDL3 sous Windows nécessite de faire correspondre l’environnement du compilateur, les
+en-têtes et la bibliothèque liée au programme. Le développement a été effectué dans l’environnement MSYS2
+UCRT64. La vérification de l’installation avec \code{pkg-config} a permis de confirmer la détection de SDL3 ;
+la version relevée dans cet environnement était 3.4.22.
+
+La démarche de résolution consiste à compiler depuis le terminal UCRT64 et à récupérer les options de
+compilation et d’édition de liens à partir de \code{pkg-config}, plutôt que de mélanger des chemins provenant
+d’environnements MSYS2 différents. La commande de diagnostic utilisée pour vérifier la version est :
+\begin{lstlisting}
+pkg-config --modversion sdl3
+\end{lstlisting}
+
+Pour une compilation manuelle, les options peuvent être injectées avec
+\lstinline|$(pkg-config --cflags --libs sdl3)|, en ajoutant les fichiers \code{.cpp} du projet à la commande.
+Cette approche réduit le risque d’oublier le chemin d’inclusion ou la bibliothèque SDL3.
+
+\subsection{Sommets rencontrés pendant le remplissage}\label{sec:sommets}
+
+Le remplissage repose sur le nombre d’intersections entre une ligne de pixels et les contours. Quand la ligne
+passe exactement par un sommet, les deux segments qui s’y rejoignent peuvent compter chacun une intersection.
+La parité devient fausse et la ligne se remplit du mauvais côté. Les segments horizontaux posent un problème
+voisin, car ils ont une infinité de points communs avec la ligne.
+
+Nous comptons donc un segment seulement si l’une de ses extrémités vérifie $y \leq \text{ligne}$ et l’autre
+$y > \text{ligne}$. Un sommet traversé n’est ainsi compté qu’une fois, et les segments horizontaux sont
+ignorés. Leurs pixels sont tout de même dessinés, puisque le contour est tracé après le remplissage.
+
+\subsection{Fermeture d’une fenêtre parmi trois}
+
+La classe \code{Sdl} traite l’événement \code{SDL\_EVENT\_QUIT}, que SDL envoie à la fermeture de la dernière
+fenêtre. Avec trois fenêtres, cliquer sur une croix produit seulement
+\code{SDL\_EVENT\_WINDOW\_CLOSE\_REQUESTED}. De plus, la file d’événements est commune à tout le programme : si
+chaque fenêtre la lisait, elle pourrait retirer les événements destinés aux autres. La classe
+\code{Application} lit donc seule cette file et utilise l’identifiant contenu dans l’événement pour trouver la
+fenêtre concernée.
+
+Le destructeur de \code{Sdl} appelle \code{SDL\_Quit}, qui arrête la bibliothèque entière. Détruire une fenêtre
+fermée aurait donc fait disparaître les deux autres. Une fenêtre fermée est seulement cachée, et les trois
+objets sont détruits à la fin du programme.
+
+\subsection{Un seul programme principal}
+
+La commande de compilation imposée prend tous les fichiers \code{.cpp} du répertoire. Or le programme de
+démonstration \code{test\_sdl.cpp} et \code{main.cpp} définissent chacun une fonction \code{main}, ce que
+l’édition de liens refuse. Les programmes de test sont donc rangés dans le dossier \code{tests} du dépôt, que
+cette commande ne parcourt pas.
+
+\section{Limites actuelles et améliorations possibles}
+
+Les pixels n’ont que trois couleurs possibles : les bords obliques et arrondis présentent donc un effet
+d’escalier. Un lissage par niveaux de gris l’atténuerait.
+
+L’échelle est fixée dans \code{main.cpp}. Elle pourrait être choisie par l’utilisateur, car les glyphes sont
+vectoriels.
+
+Le programme affiche l’alphabet complet, mais pas encore un texte saisi par l’utilisateur.
+
+Seules les majuscules de A à Z sont définies : les chiffres, les minuscules et les accents restent à dessiner.
+
+\section{Conclusion}
+
+Ce projet nous a permis de mettre en pratique la programmation orientée objet en C++, la modélisation
+géométrique et l’utilisation d’une bibliothèque graphique. La représentation des lettres repose sur une chaîne
+de responsabilités clairement séparées : les points définissent les courbes, les courbes composent les
+contours, les contours forment les glyphes, puis le module de rendu les convertit en pixels et SDL3 affiche
+les images obtenues.
+
+La mise en place de l’algorithme de de Casteljau, de l’approximation adaptative et des tests géométriques a
+été particulièrement importante pour obtenir des formes cohérentes. Le projet constitue une base fonctionnelle
+pour une application vectorielle plus complète, notamment si l’on ajoute ultérieurement le lissage des bords,
+d’autres caractères et la saisie d’un texte par l’utilisateur.
+
+\newpage
+\appendix
+\section{Éléments techniques et compilation}
+
+\subsection{Fichiers principaux}
+
+Les fichiers du dossier \code{tests} se trouvent uniquement dans le dépôt GitHub.
+
+\begin{longtable}{L{6.2cm}L{8.8cm}}
+  \toprule
+  \textbf{Fichier(s)} & \textbf{Contenu} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{Point.h} / \code{Point.cpp} & Coordonnées et opérations élémentaires. \\
+  \code{BezierCurve.h} / \code{BezierCurve.cpp} & Courbes quadratiques, évaluation, échantillonnage et
+    subdivision. \\
+  \code{Contour.h} / \code{Contour.cpp} & Assemblage de segments, fermeture et approximation des contours. \\
+  \code{Glyph.h} / \code{Glyph.cpp} & Structure d’un caractère et accès à ses contours. \\
+  \code{GlyphFactory.h} / \code{GlyphFactory.cpp} & Construction des vingt-six lettres majuscules. \\
+  \code{Bitmap.h} / \code{Bitmap.cpp} & Grille de pixels blancs, noirs ou rouges. \\
+  \code{Rasterizer.h} / \code{Rasterizer.cpp} & Tracé des contours, remplissage et contour rouge. \\
+  \code{Font}, \code{OutlineFont}, \code{FilledFont} et \code{BorderedFont} (\code{.h} / \code{.cpp}) & Police
+    abstraite et ses trois styles. \\
+  \code{Sdl.h} / \code{Sdl.cpp} & Initialisation et gestion des ressources SDL3. \\
+  \code{FontWindow} et \code{Application} (\code{.h} / \code{.cpp}) & Fenêtre affichant un bitmap et boucle
+    d’événements commune. \\
+  \code{main.cpp} & Programme principal : ouverture des trois fenêtres. \\
+  \code{GlyphRenderer.h} / \code{GlyphRenderer.cpp} & Tracé direct des contours via SDL3, utilisé seulement par
+    la démonstration \code{tests/test\_sdl.cpp}. \\
+  \code{tests/test\_sdl.cpp} & Démonstration graphique de l’alphabet. \\
+  \code{tests/test\_geometry.cpp} & Tests géométriques et génération d’une prévisualisation PGM. \\
+  \code{tests/test\_rendering.cpp} & Tests du rendu et génération d’un aperçu PPM de chaque police. \\
+\end{longtable}
+
+\subsection{Exemple de commande de compilation}
+
+Depuis le terminal MSYS2 UCRT64, le programme se compile dans le répertoire des sources avec la commande
+imposée par le sujet :
+\begin{lstlisting}
+g++ -g -Wall -Wextra -o prog *.cpp $(pkg-config --cflags --libs sdl3)
+\end{lstlisting}
+Cette commande suppose que le compilateur \code{g++} et \code{pkg-config} sont disponibles dans le terminal
+UCRT64 et que le paquet SDL3 correspondant est installé.
+
+\subsection{Référence du dépôt}
+
+Dépôt GitHub : \url{https://github.com/nour2003-coder/Ardhaoui_Dahman_projet_bezier}
+
+\end{document}
