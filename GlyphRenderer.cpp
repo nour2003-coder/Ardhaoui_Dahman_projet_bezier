@@ -1,4 +1,7 @@
-
+/**
+ * @file GlyphRenderer.cpp
+ * @brief Implémentation de GlyphRenderer.
+ */
 #include "GlyphRenderer.h"
 #include <vector>
 

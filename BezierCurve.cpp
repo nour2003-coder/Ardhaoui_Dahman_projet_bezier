@@ -1,4 +1,8 @@
 #include "BezierCurve.h"
+/**
+ * @file BezierCurve.cpp
+ * @brief Implémentation de BezierCurve.
+ */
 BezierCurve::BezierCurve(const Point& start,
                          const Point& control,
                          const Point& end)

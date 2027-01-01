@@ -1,6 +1,9 @@
 #include "Sdl.h"
 #include <iostream>
-
+/**
+ * @file Sdl.cpp
+ * @brief Implémentation de Sdl.
+ */
 Sdl::Sdl(const char* title, int width, int height)
     : window(nullptr), renderer(nullptr), running(true)
 {

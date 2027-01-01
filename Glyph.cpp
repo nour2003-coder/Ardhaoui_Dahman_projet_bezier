@@ -1,4 +1,7 @@
-
+/**
+ * @file Glyph.cpp
+ * @brief Implémentation de Glyph.
+ */
 #include "Glyph.h"
 
 Glyph::Glyph(char character, double width, double height)

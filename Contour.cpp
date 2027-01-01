@@ -1,5 +1,8 @@
 #include "Contour.h"
-
+/**
+ * @file Contour.cpp
+ * @brief Implémentation de Contour.
+ */
 Contour::Contour(bool isHole)
     : hole(isHole)
 {
